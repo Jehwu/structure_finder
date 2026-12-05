@@ -106,7 +106,7 @@ public class SettingsScreen extends Screen {
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-		this.extractBackground(graphics, mouseX, mouseY, delta);
+		// 배경(흐림)은 마크가 먼저 그려줌. 여기서 또 그리면 "Can only blur once per frame" 크래시
 		// 버튼 뒤 어두운 패널
 		int px = this.width / 2 - 85;
 		int py = this.height / 2 - 85;
