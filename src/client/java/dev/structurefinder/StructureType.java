@@ -30,6 +30,8 @@ public enum StructureType {
 	SHIPWRECK("난파선", ChatFormatting.BLUE, Level.OVERWORLD, 1, 32, List.of()),
 	IGLOO("이글루", ChatFormatting.WHITE, Level.OVERWORLD, 1, 16, List.of()),
 	WITCH_HUT("마녀 오두막", ChatFormatting.DARK_GRAY, Level.OVERWORLD, 1, 16, List.of()),
+	// 묻힌 보물: 청크 안 (9, 9) 위치에 흙/모래에 파묻힌 상자 (StructureFinderClient에서 판별)
+	BURIED_TREASURE("묻힌 보물", ChatFormatting.GOLD, Level.OVERWORLD, 1, 8, List.of()),
 
 	// 네더
 	FORTRESS("네더 요새", ChatFormatting.DARK_RED, Level.NETHER, 6, 96, List.of(Blocks.NETHER_BRICK_FENCE)),
@@ -73,7 +75,7 @@ public enum StructureType {
 	/** 희귀 구조물 (발견하면 종소리 추가) */
 	public boolean isRare() {
 		return this == STRONGHOLD || this == ANCIENT_CITY || this == TRIAL_CHAMBERS || this == MANSION
-				|| this == OCEAN_MONUMENT || this == BASTION || this == END_CITY;
+				|| this == OCEAN_MONUMENT || this == BASTION || this == END_CITY || this == BURIED_TREASURE;
 	}
 
 	/** HUD 글자 색 (ARGB) */

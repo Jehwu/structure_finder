@@ -32,6 +32,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
@@ -225,7 +226,7 @@ public class StructureFinderClient implements ClientModInitializer {
 			if (section == null || section.hasOnlyAir()) continue;
 			// 팔레트로 빠르게 건너뛰기: 표시 블록이 하나도 없으면 패스
 			if (!section.maybeHas(state -> sig.containsKey(state.getBlock())
-					|| (combo != null && ComboRules.ALL_BLOCKS.contains(state.getBlock())))) continue;
+					|| (combo != null && (ComboRules.ALL_BLOCKS.contains(state.getBlock()) || state.getBlock() == Blocks.CHEST)))) continue;
 
 			int baseY = chunk.getSectionYFromSectionIndex(i) << 4;
 			for (int y = 0; y < 16; y++) {
@@ -239,6 +240,11 @@ public class StructureFinderClient implements ClientModInitializer {
 						if (combo != null) {
 							combo.add(state, baseX + x, baseY + y, baseZ + z);
 						}
+						// 묻힌 보물: 항상 청크 안 (9, 9)에 생기고, 주변이 막혀 있음
+						if (combo != null && x == 9 && z == 9 && state.getBlock() == Blocks.CHEST
+								&& isBuried(chunk, baseX + x, baseY + y, baseZ + z)) {
+							record(dd, StructureType.BURIED_TREASURE, baseX + x, baseY + y, baseZ + z);
+						}
 					}
 				}
 			}
@@ -249,6 +255,21 @@ public class StructureFinderClient implements ClientModInitializer {
 				record(dd, (StructureType) r[0], (int) r[1], (int) r[2], (int) r[3]);
 			}
 		}
+	}
+
+	/** 상자 위아래·사방이 전부 흙/모래/돌 같은 단단한 블록이면 묻힌 것 (공기·물·다른 상자 없음) */
+	private static boolean isBuried(LevelChunk chunk, int x, int y, int z) {
+		int[][] dirs = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+		int solid = 0;
+		for (int[] d : dirs) {
+			Block b = chunk.getBlockState(new BlockPos(x + d[0], y + d[1], z + d[2])).getBlock();
+			if (b == Blocks.SAND || b == Blocks.SANDSTONE || b == Blocks.GRAVEL || b == Blocks.STONE
+					|| b == Blocks.DIRT || b == Blocks.RED_SAND || b == Blocks.CLAY || b == Blocks.DEEPSLATE
+					|| b == Blocks.TUFF || b == Blocks.GRANITE || b == Blocks.DIORITE || b == Blocks.ANDESITE) {
+				solid++;
+			}
+		}
+		return solid >= 5;
 	}
 
 	private void record(DimData dd, StructureType type, int x, int y, int z) {
@@ -330,7 +351,7 @@ public class StructureFinderClient implements ClientModInitializer {
 		int x = Config.radarX < 0 ? screenW - size - 6 : Config.radarX;
 		int y = Config.radarY < 0 ? 6 : Config.radarY;
 		x = Math.max(2, Math.min(screenW - size - 2, x));
-		y = Math.max(2, Math.min(screenH - size - 50, y));
+		y = Math.max(2, Math.min(screenH - size - 54, y));
 		return new int[] {x, y};
 	}
 
@@ -385,7 +406,7 @@ public class StructureFinderClient implements ClientModInitializer {
 				if (oreShown < 5) {
 					oreShown++;
 					int[] p = dotPos(player, f, cx, cy, half, scale, sin, cos);
-					g.fill(p[0] - 1, p[1] - 1, p[0] + 1, p[1] + 1, 0xB0000000 | (f.type.argb() & 0xFFFFFF));
+					Icons.drawCentered(g, f.type, p[0], p[1]);
 				}
 			} else {
 				structures.add(f);
@@ -396,12 +417,9 @@ public class StructureFinderClient implements ClientModInitializer {
 		for (int i = structures.size() - 1; i >= 0; i--) {
 			Found f = structures.get(i);
 			int[] p = dotPos(player, f, cx, cy, half, scale, sin, cos);
-			boolean outside = p[2] == 1;
-			int r = outside ? 2 : 3;
-			g.fill(p[0] - r - 1, p[1] - r - 1, p[0] + r + 1, p[1] + r + 1, 0xFF000000);
-			g.fill(p[0] - r, p[1] - r, p[0] + r, p[1] + r, f.type.argb());
+			Icons.drawCentered(g, f.type, p[0], p[1]);
 			if (i < 3) {
-				g.text(font, String.valueOf(i + 1), p[0] + r + 2, p[1] - 4, 0xFFFFFFFF, true);
+				g.text(font, String.valueOf(i + 1), p[0] + 5, p[1] - 9, 0xFFFFFFFF, true);
 			}
 		}
 
@@ -421,16 +439,16 @@ public class StructureFinderClient implements ClientModInitializer {
 		for (int i = 0; i < Math.min(3, structures.size()); i++) {
 			Found f = structures.get(i);
 			String line = (i + 1) + " " + f.type.name + " " + arrow(player, f) + " " + distance(player, f) + "m" + height(player, f);
-			g.fill(listX - 1, lineY - 1, listX + font.width(line) + 9, lineY + 9, 0x90000000);
-			g.fill(listX + 1, lineY + 1, listX + 6, lineY + 6, f.type.argb());
-			g.text(font, line, listX + 8, lineY, 0xFFFFFFFF, true);
-			lineY += 11;
+			g.fill(listX - 1, lineY - 1, listX + font.width(line) + 13, lineY + 10, 0x90000000);
+			Icons.draw(g, f.type, listX, lineY);
+			g.text(font, line, listX + 12, lineY + 1, f.type.argb(), true);
+			lineY += 12;
 		}
 		if (nearestOre != null) {
 			String line = nearestOre.type.name + " " + oreTotal + "곳 · 가까운 곳 " + arrow(player, nearestOre) + " " + distance(player, nearestOre) + "m" + height(player, nearestOre);
-			g.fill(listX - 1, lineY - 1, listX + font.width(line) + 9, lineY + 9, 0x90000000);
-			g.fill(listX + 2, lineY + 2, listX + 5, lineY + 5, nearestOre.type.argb());
-			g.text(font, line, listX + 8, lineY, 0xFFDDDDDD, true);
+			g.fill(listX - 1, lineY - 1, listX + font.width(line) + 13, lineY + 10, 0x90000000);
+			Icons.draw(g, nearestOre.type, listX, lineY);
+			g.text(font, line, listX + 12, lineY + 1, 0xFFDDDDDD, true);
 		}
 	}
 
@@ -474,6 +492,14 @@ public class StructureFinderClient implements ClientModInitializer {
 		String sub = mc.player == null ? "" : arrow(mc.player, f) + " " + distance(mc.player, f) + "m" + height(mc.player, f);
 		int midX = g.guiWidth() / 2;
 		int topY = g.guiHeight() - 100;
+
+		// 왼쪽에 2배 크기 아이콘
+		int titleHalf = (int) (mc.font.width(title) * 1.5F / 2);
+		g.pose().pushMatrix();
+		g.pose().translate((float) (midX - titleHalf - 22), (float) (topY - 3));
+		g.pose().scale(2.0F);
+		Icons.draw(g, f.type, 0, 0);
+		g.pose().popMatrix();
 
 		g.pose().pushMatrix();
 		g.pose().translate((float) midX, (float) topY);
