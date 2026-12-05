@@ -6,6 +6,9 @@
 name: build
 on: [pull_request, push]
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -28,3 +31,14 @@ jobs:
         with:
           name: Artifacts
           path: build/libs/
+      - name: publish jar to the "latest" release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Structure Finder (최신 빌드)
+          body: "mods 폴더에 structure-finder-x.x.x.jar 하나만 넣으세요 (-sources 아닌 것). Fabric API 26.3도 필요해요."
+          prerelease: false
+          make_latest: true
+          files: |
+            build/libs/*.jar
