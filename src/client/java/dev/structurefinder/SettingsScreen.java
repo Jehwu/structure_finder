@@ -12,6 +12,7 @@ public class SettingsScreen extends Screen {
 	/** 닫으면 돌아갈 화면 (Mod Menu에서 열었으면 모드 목록) */
 	private final Screen parent;
 	private boolean dragging = false;
+	private int cornerIndex = 0;
 	private int dragOffX, dragOffY;
 
 	private Button radarButton;
@@ -65,9 +66,14 @@ public class SettingsScreen extends Screen {
 			b.setMessage(oresText());
 		}).pos(x, y + 120).size(bw, 20).build());
 
-		this.addRenderableWidget(Button.builder(Component.literal("내비 위치 초기화"), b -> {
-			Config.radarX = -1;
-			Config.radarY = -1;
+		this.addRenderableWidget(Button.builder(Component.literal("내비 위치: 모서리로 옮기기"), b -> {
+			// 오른쪽 위 → 왼쪽 위 → 왼쪽 아래 → 오른쪽 아래 순서로 돌아가며 이동
+			int size = Config.size();
+			cornerIndex = (cornerIndex + 1) % 4;
+			boolean right = cornerIndex == 0 || cornerIndex == 3;
+			boolean top = cornerIndex == 0 || cornerIndex == 1;
+			Config.radarX = right ? this.width - size - 6 : 6;
+			Config.radarY = top ? 6 : this.height - size - 50;
 		}).pos(x, y + 144).size(bw, 20).build());
 
 		this.addRenderableWidget(Button.builder(Component.literal("완료"), b -> this.onClose())
@@ -129,7 +135,7 @@ public class SettingsScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		if (event.button() == 0) {
+		{
 			int size = Config.size();
 			int[] pos = StructureFinderClient.radarPos(this.width, this.height);
 			double mx = event.x();

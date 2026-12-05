@@ -329,7 +329,7 @@ public class StructureFinderClient implements ClientModInitializer {
 		int x = Config.radarX < 0 ? screenW - size - 6 : Config.radarX;
 		int y = Config.radarY < 0 ? 6 : Config.radarY;
 		x = Math.max(2, Math.min(screenW - size - 2, x));
-		y = Math.max(2, Math.min(screenH - size - 24, y));
+		y = Math.max(2, Math.min(screenH - size - 50, y));
 		return new int[] {x, y};
 	}
 
@@ -349,8 +349,8 @@ public class StructureFinderClient implements ClientModInitializer {
 		int radius = size / 2;
 
 		// 바닐라 툴팁 느낌: 짙은 남보라 배경 + 보라 테두리
-		g.fill(x - 1, y, x + size + 1, y + size, 0xF0100010);
-		g.fill(x, y - 1, x + size, y + size + 1, 0xF0100010);
+		g.fill(x - 1, y, x + size + 1, y + size, 0xF8100010);
+		g.fill(x, y - 1, x + size, y + size + 1, 0xF8100010);
 		g.fill(x, y, x + size, y + 1, 0x805000FF);
 		g.fill(x, y + size - 1, x + size, y + size, 0x8028007F);
 		g.fill(x, y + 1, x + 1, y + size - 1, 0x803C00BF);
@@ -372,65 +372,81 @@ public class StructureFinderClient implements ClientModInitializer {
 
 		List<Found> list = nearby(mc);
 
-		// 광물을 먼저(아래에) 그리고 구조물을 위에 그림. 각각 먼 것부터 그려서 가까운 게 위로
-		for (int pass = 0; pass < 2; pass++) {
-			boolean orePass = pass == 0;
-			for (int i = list.size() - 1; i >= 0; i--) {
-				Found f = list.get(i);
-				if (f.type.isOre() != orePass) continue;
-				double dx = f.x() + 0.5 - player.getX();
-				double dz = f.z() + 0.5 - player.getZ();
-				double[] s = toScreen(dx, dz, sin, cos);
-				double px = s[0] * scale;
-				double py = s[1] * scale;
-				// 네모 창이라 가로/세로 중 큰 쪽 기준으로 테두리에 붙임
-				double edge = Math.max(Math.abs(px), Math.abs(py));
-				boolean outside = edge > half;
-				if (outside) {
-					px = px / edge * half;
-					py = py / edge * half;
+		// 광물: 너무 많으면 안 보이니까 가장 가까운 5곳만, 작고 흐린 점으로
+		int oreShown = 0;
+		int oreTotal = 0;
+		Found nearestOre = null;
+		List<Found> structures = new ArrayList<>();
+		for (Found f : list) {
+			if (f.type.isOre()) {
+				oreTotal++;
+				if (nearestOre == null) nearestOre = f;
+				if (oreShown < 5) {
+					oreShown++;
+					int[] p = dotPos(player, f, cx, cy, half, scale, sin, cos);
+					g.fill(p[0] - 1, p[1] - 1, p[0] + 1, p[1] + 1, 0xB0000000 | (f.type.argb() & 0xFFFFFF));
 				}
-				int dotX = (int) Math.round(cx + px);
-				int dotY = (int) Math.round(cy + py);
-				int r = orePass || outside ? 1 : 2;
-				g.fill(dotX - r - 1, dotY - r - 1, dotX + r + 1, dotY + r + 1, 0xFF000000);
-				g.fill(dotX - r, dotY - r, dotX + r, dotY + r, f.type.argb());
+			} else {
+				structures.add(f);
 			}
 		}
 
-		// 방위 표시: N은 빨강, 나머지는 회색 (테두리 안쪽)
-		String[] dirs = {"N", "E", "S", "W"};
-		double[][] dirVec = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
-		for (int i = 0; i < 4; i++) {
-			double[] v = toScreen(dirVec[i][0], dirVec[i][1], sin, cos);
-			double edge = Math.max(Math.abs(v[0]), Math.abs(v[1]));
-			int nx = (int) Math.round(cx + v[0] / edge * (radius - 6));
-			int ny = (int) Math.round(cy + v[1] / edge * (radius - 6));
-			shadowText(g, font, dirs[i], nx, ny - 4, i == 0 ? 0xFFFF5555 : 0xFFAAAAAA);
+		// 구조물: 크게, 검은 테두리. 가장 가까운 3개에는 번호(1,2,3)를 붙여서 아래 목록과 연결
+		for (int i = structures.size() - 1; i >= 0; i--) {
+			Found f = structures.get(i);
+			int[] p = dotPos(player, f, cx, cy, half, scale, sin, cos);
+			boolean outside = p[2] == 1;
+			int r = outside ? 2 : 3;
+			g.fill(p[0] - r - 1, p[1] - r - 1, p[0] + r + 1, p[1] + r + 1, 0xFF000000);
+			g.fill(p[0] - r, p[1] - r, p[0] + r, p[1] + r, f.type.argb());
+			if (i < 3) {
+				g.text(font, String.valueOf(i + 1), p[0] + r + 2, p[1] - 4, 0xFFFFFFFF, true);
+			}
 		}
+
+		// 북쪽(N)만 표시
+		double[] v = toScreen(0, -1, sin, cos);
+		double edgeN = Math.max(Math.abs(v[0]), Math.abs(v[1]));
+		shadowText(g, font, "N", (int) Math.round(cx + v[0] / edgeN * (radius - 6)), (int) Math.round(cy + v[1] / edgeN * (radius - 6)) - 4, 0xFFFF5555);
 
 		// 가운데 = 나 (위를 가리키는 화살표)
 		g.fill(cx, cy - 3, cx + 1, cy - 2, 0xFFFFFFFF);
 		g.fill(cx - 1, cy - 2, cx + 2, cy, 0xFFFFFFFF);
 		g.fill(cx - 2, cy, cx + 3, cy + 2, 0xFFFFFFFF);
 
-		// 아래 글자: 가장 가까운 구조물 / 가장 가까운 광물
+		// 아래 목록: 번호 + 색 네모 + 이름 + 방향 + 거리 (점이 뭔지 바로 알 수 있게)
 		int lineY = y + size + 4;
-		Found nearestStructure = null;
-		Found nearestOre = null;
-		for (Found f : list) {
-			if (f.type.isOre()) {
-				if (nearestOre == null) nearestOre = f;
-			} else if (nearestStructure == null) {
-				nearestStructure = f;
-			}
+		int listX = x;
+		for (int i = 0; i < Math.min(3, structures.size()); i++) {
+			Found f = structures.get(i);
+			String line = (i + 1) + " " + f.type.name + " " + arrow(player, f) + " " + distance(player, f) + "m" + height(player, f);
+			g.fill(listX - 1, lineY - 1, listX + font.width(line) + 9, lineY + 9, 0x90000000);
+			g.fill(listX + 1, lineY + 1, listX + 6, lineY + 6, f.type.argb());
+			g.text(font, line, listX + 8, lineY, 0xFFFFFFFF, true);
+			lineY += 11;
 		}
-		for (Found f : new Found[] {nearestStructure, nearestOre}) {
-			if (f == null) continue;
-			String line = f.type.name + " " + arrow(player, f) + " " + distance(player, f) + "m" + height(player, f);
-			shadowText(g, font, line, cx, lineY, f.type.argb());
-			lineY += 10;
+		if (nearestOre != null) {
+			String line = nearestOre.type.name + " " + oreTotal + "곳 · 가까운 곳 " + arrow(player, nearestOre) + " " + distance(player, nearestOre) + "m" + height(player, nearestOre);
+			g.fill(listX - 1, lineY - 1, listX + font.width(line) + 9, lineY + 9, 0x90000000);
+			g.fill(listX + 2, lineY + 2, listX + 5, lineY + 5, nearestOre.type.argb());
+			g.text(font, line, listX + 8, lineY, 0xFFDDDDDD, true);
 		}
+	}
+
+	/** 구조물/광물의 내비 위 좌표 [x, y, 범위밖이면 1] */
+	private static int[] dotPos(LocalPlayer player, Found f, int cx, int cy, double half, double scale, double sin, double cos) {
+		double dx = f.x() + 0.5 - player.getX();
+		double dz = f.z() + 0.5 - player.getZ();
+		double[] s = toScreen(dx, dz, sin, cos);
+		double px = s[0] * scale;
+		double py = s[1] * scale;
+		double edge = Math.max(Math.abs(px), Math.abs(py));
+		boolean outside = edge > half;
+		if (outside) {
+			px = px / edge * half;
+			py = py / edge * half;
+		}
+		return new int[] {(int) Math.round(cx + px), (int) Math.round(cy + py), outside ? 1 : 0};
 	}
 
 	/** 월드 방향(dx, dz) → 내비 화면 방향. 플레이어가 보는 쪽이 위 */
