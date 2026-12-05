@@ -43,22 +43,16 @@ public final class ComboRules {
 			Blocks.BIRCH_STAIRS, Blocks.BIRCH_SLAB, Blocks.BIRCH_FENCE, Blocks.BIRCH_TRAPDOOR,
 			Blocks.JUNGLE_STAIRS, Blocks.JUNGLE_SLAB, Blocks.JUNGLE_FENCE, Blocks.JUNGLE_TRAPDOOR,
 			Blocks.ACACIA_STAIRS, Blocks.ACACIA_SLAB, Blocks.ACACIA_FENCE, Blocks.ACACIA_TRAPDOOR));
-	private static final int SHIPWRECK_MIN = 8;
+	private static final int SHIPWRECK_MIN = 12;
 
-	/** 오버월드 규칙 (순서 중요: 대저택을 전초기지보다 먼저 검사) */
+	/** 오버월드 규칙 (순서 중요: 대저택을 전초기지보다 먼저 검사)
+	 *  정글 사원 / 마녀 오두막 / 이글루는 AnchorRules에서 주변을 직접 세서 더 정확하게 판별 */
 	static final List<Rule> OVERWORLD = List.of(
 			new Rule(StructureType.MANSION)
-					.need(Blocks.DARK_OAK_PLANKS, 80).need(Blocks.COBBLESTONE, 30).need(Blocks.BIRCH_PLANKS, 20),
+					.need(Blocks.DARK_OAK_PLANKS, 120).need(Blocks.COBBLESTONE, 40).need(Blocks.BIRCH_PLANKS, 20).need(Blocks.DARK_OAK_LOG, 10),
 			new Rule(StructureType.OUTPOST)
-					.need(Blocks.DARK_OAK_LOG, 8).need(Blocks.BIRCH_PLANKS, 20).need(Blocks.COBBLESTONE, 10).need(Blocks.DARK_OAK_FENCE, 4)
-					.max(Blocks.DARK_OAK_PLANKS, 40),
-			new Rule(StructureType.JUNGLE_TEMPLE)
-					.need(Blocks.MOSSY_COBBLESTONE, 10)
-					.any(Blocks.STICKY_PISTON, Blocks.TRIPWIRE_HOOK, Blocks.DISPENSER),
-			new Rule(StructureType.IGLOO)
-					.need(Blocks.SNOW_BLOCK, 20).need(Blocks.FURNACE, 1).need(Blocks.CRAFTING_TABLE, 1),
-			new Rule(StructureType.WITCH_HUT)
-					.need(Blocks.CAULDRON, 1).need(Blocks.POTTED_RED_MUSHROOM, 1).need(Blocks.SPRUCE_PLANKS, 10));
+					.need(Blocks.DARK_OAK_LOG, 12).need(Blocks.BIRCH_PLANKS, 30).need(Blocks.COBBLESTONE, 15).need(Blocks.DARK_OAK_FENCE, 6)
+					.max(Blocks.DARK_OAK_PLANKS, 40));
 
 	/** 규칙에 나오는 모든 블록 (빠른 건너뛰기용) */
 	static final Set<Block> ALL_BLOCKS = new HashSet<>();
@@ -81,8 +75,8 @@ public final class ComboRules {
 	/** 청크 하나를 검사하는 동안 블록 개수를 세는 계산기 */
 	static final class Counter {
 		final Map<Block, Integer> counts = new HashMap<>();
-		long sumX, sumY, sumZ;
-		int n;
+		/** 블록 종류별 좌표 합 [x, y, z] */
+		final Map<Block, long[]> sums = new HashMap<>();
 		int shipCount;
 		long shipX, shipY, shipZ;
 
@@ -90,10 +84,10 @@ public final class ComboRules {
 			Block b = state.getBlock();
 			if (!ALL_BLOCKS.contains(b)) return;
 			counts.merge(b, 1, Integer::sum);
-			sumX += x;
-			sumY += y;
-			sumZ += z;
-			n++;
+			long[] sum = sums.computeIfAbsent(b, k -> new long[3]);
+			sum[0] += x;
+			sum[1] += y;
+			sum[2] += z;
 			if (isShipWood(state)) {
 				shipCount++;
 				shipX += x;
@@ -102,13 +96,21 @@ public final class ComboRules {
 			}
 		}
 
-		/** 만족한 구조물과 위치 [x, y, z] 목록 */
+		/** 만족한 구조물과 위치 [x, y, z] 목록. 위치는 그 규칙에 쓰인 블록들의 중심 */
 		List<Object[]> results() {
 			List<Object[]> out = new ArrayList<>();
-			if (n == 0) return out;
 			for (Rule r : OVERWORLD) {
 				if (matches(r)) {
-					out.add(new Object[] {r.type, (int) (sumX / n), (int) (sumY / n), (int) (sumZ / n)});
+					long sx = 0, sy = 0, sz = 0;
+					int n = 0;
+					for (Block b : r.required.keySet()) {
+						long[] sum = sums.get(b);
+						sx += sum[0];
+						sy += sum[1];
+						sz += sum[2];
+						n += counts.get(b);
+					}
+					out.add(new Object[] {r.type, (int) (sx / n), (int) (sy / n), (int) (sz / n)});
 					break; // 한 청크엔 한 구조물만
 				}
 			}

@@ -76,6 +76,25 @@ public class StructureFinderClient implements ClientModInitializer {
 
 	private record Pending(ClientLevel level, LevelChunk chunk) {}
 
+	/** 기준 블록을 찾아서 주변 확인을 기다리는 후보 */
+	private static final class Candidate {
+		final ClientLevel level;
+		final AnchorRules.Rule rule;
+		final int x, y, z;
+		int tries;
+		int wait;
+
+		Candidate(ClientLevel level, AnchorRules.Rule rule, int x, int y, int z) {
+			this.level = level;
+			this.rule = rule;
+			this.x = x;
+			this.y = y;
+			this.z = z;
+		}
+	}
+
+	private final List<Candidate> candidates = new ArrayList<>();
+
 	private final Map<ResourceKey<Level>, DimData> data = new HashMap<>();
 	private final ArrayDeque<Pending> queue = new ArrayDeque<>();
 	private final Map<ResourceKey<Level>, Map<Block, StructureType>> signatures = new HashMap<>();
@@ -152,6 +171,7 @@ public class StructureFinderClient implements ClientModInitializer {
 			// 서버에서 나가면 기록 초기화
 			data.clear();
 			queue.clear();
+			candidates.clear();
 			popups.clear();
 			popupTimer = 0;
 			return;
@@ -161,6 +181,8 @@ public class StructureFinderClient implements ClientModInitializer {
 			oreCheckTimer = 0;
 			removeMinedOres(mc, level);
 		}
+
+		verifyCandidates(level);
 
 		for (int i = 0; i < CHUNKS_PER_TICK && !queue.isEmpty(); i++) {
 			Pending p = queue.poll();
@@ -226,7 +248,8 @@ public class StructureFinderClient implements ClientModInitializer {
 			if (section == null || section.hasOnlyAir()) continue;
 			// 팔레트로 빠르게 건너뛰기: 표시 블록이 하나도 없으면 패스
 			if (!section.maybeHas(state -> sig.containsKey(state.getBlock())
-					|| (combo != null && (ComboRules.ALL_BLOCKS.contains(state.getBlock()) || state.getBlock() == Blocks.CHEST)))) continue;
+					|| (combo != null && (ComboRules.ALL_BLOCKS.contains(state.getBlock()) || state.getBlock() == Blocks.CHEST
+							|| AnchorRules.BY_ANCHOR.containsKey(state.getBlock()))))) continue;
 
 			int baseY = chunk.getSectionYFromSectionIndex(i) << 4;
 			for (int y = 0; y < 16; y++) {
@@ -239,6 +262,11 @@ public class StructureFinderClient implements ClientModInitializer {
 						}
 						if (combo != null) {
 							combo.add(state, baseX + x, baseY + y, baseZ + z);
+						}
+						// 정확도용: 기준 블록이면 주변을 직접 세는 후보로 등록
+						if (combo != null) {
+							AnchorRules.Rule ar = AnchorRules.BY_ANCHOR.get(state.getBlock());
+							if (ar != null) addCandidate(level, dd, ar, baseX + x, baseY + y, baseZ + z);
 						}
 						// 묻힌 보물: 항상 청크 안 (9, 9)에 생기고, 주변이 막혀 있음
 						if (combo != null && x == 9 && z == 9 && state.getBlock() == Blocks.CHEST
@@ -253,6 +281,48 @@ public class StructureFinderClient implements ClientModInitializer {
 		if (combo != null) {
 			for (Object[] r : combo.results()) {
 				record(dd, (StructureType) r[0], (int) r[1], (int) r[2], (int) r[3]);
+			}
+		}
+	}
+
+	private void addCandidate(ClientLevel level, DimData dd, AnchorRules.Rule r, int x, int y, int z) {
+		// 이미 찾은 같은 구조물 근처거나, 비슷한 후보가 이미 있으면 건너뜀
+		long r2 = (long) r.type.mergeRadius * r.type.mergeRadius;
+		for (Found f : dd.found) {
+			if (f.type != r.type) continue;
+			long dx = f.x() - x;
+			long dz = f.z() - z;
+			if (dx * dx + dz * dz <= r2) return;
+		}
+		for (Candidate c : candidates) {
+			if (c.rule == r && Math.abs(c.x - x) <= 6 && Math.abs(c.z - z) <= 6 && Math.abs(c.y - y) <= 6) return;
+		}
+		candidates.add(new Candidate(level, r, x, y, z));
+	}
+
+	/** 후보 몇 개씩 주변을 세어서 확인. 주변 청크가 아직 안 왔을 수 있어서 실패하면 2초 뒤 다시 (최대 10번) */
+	private void verifyCandidates(ClientLevel level) {
+		int budget = 3;
+		for (int i = 0; i < candidates.size() && budget > 0; i++) {
+			Candidate c = candidates.get(i);
+			if (c.level != level) {
+				candidates.remove(i--);
+				continue;
+			}
+			if (c.wait > 0) {
+				c.wait--;
+				continue;
+			}
+			budget--;
+			int[] center = AnchorRules.verify(level, c.rule, c.x, c.y, c.z);
+			if (center != null) {
+				DimData dd = data.computeIfAbsent(level.dimension(), k -> new DimData());
+				record(dd, c.rule.type, center[0], center[1], center[2]);
+				candidates.remove(i--);
+			} else if (++c.tries >= 10) {
+				candidates.remove(i--);
+			} else {
+				c.wait = 40;
 			}
 		}
 	}
