@@ -65,6 +65,11 @@ public enum StructureType {
 		return this == DIAMOND || this == ANCIENT_DEBRIS;
 	}
 
+	/** 스포너 (설정에서 켰을 때만 표시, 발견 알림 없음) */
+	public boolean isSpawner() {
+		return this == SPAWNER || this == NETHER_SPAWNER;
+	}
+
 	/** 희귀 구조물 (발견하면 종소리 추가) */
 	public boolean isRare() {
 		return this == STRONGHOLD || this == ANCIENT_CITY || this == TRIAL_CHAMBERS || this == MANSION

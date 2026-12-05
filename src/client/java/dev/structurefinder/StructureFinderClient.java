@@ -278,14 +278,14 @@ public class StructureFinderClient implements ClientModInitializer {
 		if (target.confirmed() && !target.announced) {
 			target.announced = true;
 			target.foundAt = System.currentTimeMillis();
-			if (Config.alertEnabled && !type.isOre()) {
+			if (Config.alertEnabled && !type.isOre() && !type.isSpawner()) {
 				popups.add(target);
 				if (popups.size() == 1) {
 					popupTimer = POPUP_TICKS;
 					popupStart = target.foundAt;
 				}
 			}
-			if (Config.soundEnabled && !type.isOre()) {
+			if (Config.soundEnabled && !type.isOre() && !type.isSpawner()) {
 				soundStep = 0;
 				soundRare = type.isRare();
 			}
@@ -303,6 +303,7 @@ public class StructureFinderClient implements ClientModInitializer {
 		for (Found f : dd.found) {
 			if (!f.confirmed()) continue;
 			if (f.type.isOre() && !Config.oresEnabled) continue;
+			if (f.type.isSpawner() && !Config.spawnersEnabled) continue;
 			list.add(f);
 		}
 		list.sort(Comparator.comparingInt(f -> distance(player, f)));

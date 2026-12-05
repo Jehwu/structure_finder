@@ -34,7 +34,7 @@ public class SettingsScreen extends Screen {
 	protected void init() {
 		int bw = 150;
 		int x = this.width / 2 - bw / 2;
-		int y = this.height / 2 - 75;
+		int y = this.height / 2 - 87;
 
 		radarButton = this.addRenderableWidget(Button.builder(radarText(), b -> {
 			Config.radarEnabled = !Config.radarEnabled;
@@ -66,6 +66,11 @@ public class SettingsScreen extends Screen {
 			b.setMessage(oresText());
 		}).pos(x, y + 120).size(bw, 20).build());
 
+		this.addRenderableWidget(Button.builder(spawnerText(), b -> {
+			Config.spawnersEnabled = !Config.spawnersEnabled;
+			b.setMessage(spawnerText());
+		}).pos(x, y + 144).size(bw, 20).build());
+
 		this.addRenderableWidget(Button.builder(Component.literal("내비 위치: 모서리로 옮기기"), b -> {
 			// 오른쪽 위 → 왼쪽 위 → 왼쪽 아래 → 오른쪽 아래 순서로 돌아가며 이동
 			int size = Config.size();
@@ -74,10 +79,10 @@ public class SettingsScreen extends Screen {
 			boolean top = cornerIndex == 0 || cornerIndex == 1;
 			Config.radarX = right ? this.width - size - 6 : 6;
 			Config.radarY = top ? 6 : this.height - size - 50;
-		}).pos(x, y + 144).size(bw, 20).build());
+		}).pos(x, y + 168).size(bw, 20).build());
 
 		this.addRenderableWidget(Button.builder(Component.literal("완료"), b -> this.onClose())
-				.pos(x, y + 176).size(bw, 20).build());
+				.pos(x, y + 200).size(bw, 20).build());
 	}
 
 	private static Component radarText() {
@@ -106,6 +111,10 @@ public class SettingsScreen extends Screen {
 		return onOff("발견 효과음", Config.soundEnabled);
 	}
 
+	private static Component spawnerText() {
+		return onOff("스포너 표시", Config.spawnersEnabled);
+	}
+
 	private static Component oresText() {
 		return onOff("광물 표시 (다이아/잔해)", Config.oresEnabled);
 	}
@@ -115,8 +124,8 @@ public class SettingsScreen extends Screen {
 		// 배경(흐림)은 마크가 먼저 그려줌. 여기서 또 그리면 "Can only blur once per frame" 크래시
 		// 버튼 뒤 어두운 패널
 		int px = this.width / 2 - 85;
-		int py = this.height / 2 - 85;
-		graphics.fill(px, py, px + 170, py + 216, 0x70000000);
+		int py = this.height / 2 - 97;
+		graphics.fill(px, py, px + 170, py + 240, 0x70000000);
 		super.extractRenderState(graphics, mouseX, mouseY, delta);
 
 		graphics.centeredText(this.font, "구조물 탐지기 설정", this.width / 2, 12, 0xFFFFFFFF);

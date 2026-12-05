@@ -19,6 +19,8 @@ public final class Config {
 	/** 다이아/고대 잔해 표시 (기본 꺼짐) */
 	public static boolean oresEnabled = false;
 	public static boolean soundEnabled = true;
+	/** 스포너 표시 (폐광·던전에 많아서 기본 꺼짐) */
+	public static boolean spawnersEnabled = false;
 	/** 내비 왼쪽 위 좌표 (GUI 좌표). -1 이면 기본 위치(오른쪽 위) */
 	public static int radarX = -1;
 	public static int radarY = -1;
@@ -44,6 +46,7 @@ public final class Config {
 			alertEnabled = Boolean.parseBoolean(p.getProperty("alertEnabled", "true"));
 			oresEnabled = Boolean.parseBoolean(p.getProperty("oresEnabled", "false"));
 			soundEnabled = Boolean.parseBoolean(p.getProperty("soundEnabled", "true"));
+			spawnersEnabled = Boolean.parseBoolean(p.getProperty("spawnersEnabled", "false"));
 			radarX = Integer.parseInt(p.getProperty("radarX", "-1"));
 			radarY = Integer.parseInt(p.getProperty("radarY", "-1"));
 			sizeIndex = clamp(Integer.parseInt(p.getProperty("sizeIndex", "1")), SIZES.length);
@@ -59,6 +62,7 @@ public final class Config {
 		p.setProperty("alertEnabled", String.valueOf(alertEnabled));
 		p.setProperty("oresEnabled", String.valueOf(oresEnabled));
 		p.setProperty("soundEnabled", String.valueOf(soundEnabled));
+		p.setProperty("spawnersEnabled", String.valueOf(spawnersEnabled));
 		p.setProperty("radarX", String.valueOf(radarX));
 		p.setProperty("radarY", String.valueOf(radarY));
 		p.setProperty("sizeIndex", String.valueOf(sizeIndex));
