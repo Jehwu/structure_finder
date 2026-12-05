@@ -1,0 +1,27 @@
+{
+	"schemaVersion": 1,
+	"id": "structurefinder",
+	"version": "${version}",
+	"name": "Structure Finder",
+	"description": "주변에 로드된 청크에서 구조물을 찾아 화면과 채팅에 표시하는 클라이언트 전용 모드. 시드가 필요 없어요.",
+	"authors": [
+		"Jehwu"
+	],
+	"license": "CC0-1.0",
+	"icon": "assets/structurefinder/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"dev.structurefinder.StructureFinderClient"
+		],
+		"modmenu": [
+			"dev.structurefinder.ModMenuIntegration"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.19.5",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}
