@@ -74,7 +74,22 @@ public enum StructureType {
 	/** HUD 글자 색 (ARGB) */
 	public int argb() {
 		if (this == ANCIENT_DEBRIS) return 0xFF9A6B4F; // 갈색
-		Integer rgb = color.getColor();
-		return 0xFF000000 | (rgb == null ? 0xFFFFFF : rgb);
+		int rgb = switch (color) {
+			case GREEN -> 0x55FF55;
+			case LIGHT_PURPLE -> 0xFF55FF;
+			case DARK_AQUA -> 0x00AAAA;
+			case GOLD -> 0xFFAA00;
+			case AQUA -> 0x55FFFF;
+			case YELLOW -> 0xFFFF55;
+			case RED -> 0xFF5555;
+			case DARK_PURPLE -> 0xAA00AA;
+			case DARK_RED -> 0xAA0000;
+			case GRAY -> 0xAAAAAA;
+			case DARK_GREEN -> 0x00AA00;
+			case BLUE -> 0x5555FF;
+			case DARK_GRAY -> 0x555555;
+			default -> 0xFFFFFF;
+		};
+		return 0xFF000000 | rgb;
 	}
 }

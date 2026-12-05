@@ -56,7 +56,7 @@ public final class ComboRules {
 					.need(Blocks.MOSSY_COBBLESTONE, 10)
 					.any(Blocks.STICKY_PISTON, Blocks.TRIPWIRE_HOOK, Blocks.DISPENSER),
 			new Rule(StructureType.IGLOO)
-					.need(Blocks.SNOW_BLOCK, 20).need(Blocks.WHITE_CARPET, 1).need(Blocks.FURNACE, 1),
+					.need(Blocks.SNOW_BLOCK, 20).need(Blocks.FURNACE, 1).need(Blocks.CRAFTING_TABLE, 1),
 			new Rule(StructureType.WITCH_HUT)
 					.need(Blocks.CAULDRON, 1).need(Blocks.POTTED_RED_MUSHROOM, 1).need(Blocks.SPRUCE_PLANKS, 10));
 
